@@ -881,12 +881,18 @@ def test_production_graph_rejection_returns_safe_report(reject_grounding: bool) 
         _initial_state(), context=context, stream_mode="values",
     ):
         states.append(state)
-    expected_calls = [SynthesisResponse]
-    if not reject_grounding:
-        expected_calls.append(SynthesisVerificationResponse)
+    if reject_grounding:
+        # A deterministic failure is drafted once more, then the rejection
+        # stands. The verifier never runs on a draft that failed its checks.
+        expected_calls = [SynthesisResponse, SynthesisResponse]
+    else:
+        # A verifier rejection is final: no retry.
+        expected_calls = [SynthesisResponse, SynthesisVerificationResponse]
     assert llm.calls == expected_calls
     assert citation_ids == []
-    assert states[-1]["llm_calls_used"] == 5
+    # Two calls reserved per attempt; the unused verifier slot is not refunded.
+    assert states[-1]["llm_calls_used"] == (7 if reject_grounding else 5)
+    assert states[-1]["finalization_attempts"] == (2 if reject_grounding else 1)
     assert len(states[-1]["evidence"]) == 1
     report = states[-1]["final_report"]
     assert isinstance(report, ResearchReport)

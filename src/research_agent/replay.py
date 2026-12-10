@@ -59,6 +59,7 @@ from typing import Any
 from research_agent.graph.nodes.finalization_orchestration import (
     execute_finalization,
     reserve_finalization,
+    route_after_finalization,
 )
 from research_agent.graph.nodes.report_assembly import assemble_final_report
 from research_agent.live_metrics import Expectations, check_expectations, compute_run_metrics
@@ -83,7 +84,8 @@ from research_agent.ui_service import CompletedResearch
 DEFAULT_REPLAY_DIR = PROJECT_ROOT / ".local" / "replays"
 
 # synthesis + semantic verification; zero when there is no evidence.
-AI_CALLS_PER_REPLAY = 2
+# One synthesis + verifier pair, plus one funded retry after a failed draft.
+AI_CALLS_PER_REPLAY = 4
 
 
 class ReplayError(Exception):
@@ -177,9 +179,14 @@ def replay_final_step(item: ReplayInput, application: Any) -> CompletedResearch:
 
     # The graph applies these updates through reducers; llm_calls_used is
     # additive, every other key here is replaced.
-    reserved = reserve_finalization(state, runtime)
-    state["llm_calls_used"] += reserved["llm_calls_used"]
-    state.update(execute_finalization(state, runtime))
+    # The loop mirrors the graph's route_after_finalization edge: at most one
+    # retry, and only after a deterministic draft failure.
+    while True:
+        reserved = reserve_finalization(state, runtime)
+        state["llm_calls_used"] += reserved["llm_calls_used"]
+        state.update(execute_finalization(state, runtime))
+        if route_after_finalization(state, runtime) != "retry_finalization":
+            break
     state.update(assemble_final_report(state))
 
     limits = application.context.budget_policy.limits
@@ -202,6 +209,7 @@ def replay_final_step(item: ReplayInput, application: Any) -> CompletedResearch:
         end_reason=state["research_stop_reason"],
         outcome=state.get("finalization_outcome", "unknown"),
         rejection_reason=state.get("finalization_rejection_reason"),
+        retry_reason=state.get("finalization_retry_reason"),
     )
     result = CompletedResearch(
         report=state["final_report"], evidence=list(item.evidence), sources=list(item.sources),

@@ -80,7 +80,7 @@
       "answer": "The loan lasts 21 days.",
       "coverage": true,
       "expected": "verification_rejected",
-      "expected_calls": 1,
+      "expected_calls": 2,
       "sources": [
         {
           "text": "The loan lasts 21 days.",
@@ -112,7 +112,7 @@
       "answer": "The loan lasts 90 days.",
       "coverage": true,
       "expected": "verification_rejected",
-      "expected_calls": 1,
+      "expected_calls": 2,
       "sources": [
         {
           "text": "The loan lasts 21 days.",
@@ -398,7 +398,7 @@
       ],
       "coverage": true,
       "expected": "verification_rejected",
-      "expected_calls": 1,
+      "expected_calls": 2,
       "expected_citations": []
     },
     {
@@ -613,7 +613,7 @@
       ],
       "coverage": true,
       "expected": "verification_rejected",
-      "expected_calls": 1,
+      "expected_calls": 2,
       "expected_citations": []
     },
     {

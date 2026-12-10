@@ -26,6 +26,8 @@ Finalization is deliberately last:
         -> END
 
 This preserves the protected atomic synthesis + semantic-verification pair.
+If a draft fails a deterministic check, ``route_after_finalization`` loops
+back to ``reserve_finalization`` once, with a newly authorized pair.
 
 The graph is compiled without a checkpointer here. Reservation/execution node
 separation guarantees normal LangGraph reducer ordering during execution, but
@@ -55,6 +57,7 @@ from research_agent.graph.nodes.evidence_orchestration import (
 from research_agent.graph.nodes.finalization_orchestration import (
     execute_finalization,
     reserve_finalization,
+    route_after_finalization,
 )
 from research_agent.graph.nodes.follow_up_orchestration import (
     adapt_critique_follow_ups,
@@ -342,9 +345,18 @@ def build_research_graph():
         "execute_finalization",
     )
 
-    builder.add_edge(
+    # A draft that failed a deterministic check gets one funded retry.
+    builder.add_conditional_edges(
         "execute_finalization",
-        "assemble_final_report",
+        route_after_finalization,
+        {
+            "retry_finalization": (
+                "reserve_finalization"
+            ),
+            "assemble_final_report": (
+                "assemble_final_report"
+            ),
+        },
     )
 
     builder.add_edge(

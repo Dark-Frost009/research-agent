@@ -24,9 +24,21 @@ either provider call.
 
 Zero-evidence finalization requires no LLM calls and produces the existing
 deterministic insufficient-evidence fallback.
+
+One retry
+---------
+
+If the drafted answer fails a deterministic Python check (``quote_mismatch``
+or ``synthesis_format``), ``route_after_finalization`` sends the graph back to
+``reserve_finalization`` once. The second attempt reserves its own two calls
+through the same budget policy and must pass every check again; its result
+replaces the first. Semantic-verifier rejections are never retried: asking
+again until the verifier says yes would weaken the verifier.
 """
 
 from __future__ import annotations
+
+from typing import Literal
 
 from langgraph.runtime import Runtime
 
@@ -56,6 +68,12 @@ from research_agent.models.schemas import (
     Citation,
     Evidence,
 )
+
+# A draft that breaks a deterministic rule is re-drafted at most once.
+MAX_FINALIZATION_ATTEMPTS = 2
+RETRYABLE_REJECTIONS = frozenset({"quote_mismatch", "synthesis_format"})
+
+FinalizationRoute = Literal["retry_finalization", "assemble_final_report"]
 
 
 def _require_context(
@@ -323,7 +341,60 @@ def execute_finalization(
         ),
     }
 
-    if rejection_reason is not None:
+    attempts = state.get("finalization_attempts", 0) + 1
+    update["finalization_attempts"] = attempts
+
+    if attempts > 1:
+        previous = state.get("finalization_rejection_reason")
+        if previous is not None:
+            update["finalization_retry_reason"] = previous
+
+    # Always write the field once it exists, so a successful retry clears the
+    # first attempt's code instead of leaving it behind.
+    if (
+        rejection_reason is not None
+        or "finalization_rejection_reason" in state
+    ):
         update["finalization_rejection_reason"] = rejection_reason
 
     return update
+
+
+def route_after_finalization(
+    state: ResearchState,
+    runtime: Runtime[ResearchGraphContext],
+) -> FinalizationRoute:
+    """Retry once after a deterministic draft failure, if budget allows.
+
+    All of these must hold:
+
+    - the answer was rejected by a deterministic Python check
+      (``RETRYABLE_REJECTIONS``), not by the semantic verifier;
+    - finalization has run fewer than ``MAX_FINALIZATION_ATTEMPTS`` times;
+    - the budget policy can authorize a complete new synthesis + verifier
+      pair now, so a retry never runs half-funded.
+
+    Otherwise the rejection stands and the report is assembled.
+    """
+
+    context = _require_context(
+        runtime
+    )
+
+    if (
+        state.get("finalization_outcome") != "verification_rejected"
+        or state.get("finalization_rejection_reason") not in RETRYABLE_REJECTIONS
+        or state.get("finalization_attempts", 0) >= MAX_FINALIZATION_ATTEMPTS
+    ):
+        return "assemble_final_report"
+
+    authorization = context.budget_policy.authorize_llm_calls(
+        usage=budget_usage_from_state(state),
+        requested=2,
+        purpose="finalization",
+    )
+
+    if not authorization.fully_authorized:
+        return "assemble_final_report"
+
+    return "retry_finalization"

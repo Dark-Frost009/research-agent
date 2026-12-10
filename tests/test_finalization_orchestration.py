@@ -498,6 +498,7 @@ def test_execute_finalization_returns_draft_and_real_citations() -> None:
         "citations": [
             citation
         ],
+        "finalization_attempts": 1,
     }
 
     assert isinstance(

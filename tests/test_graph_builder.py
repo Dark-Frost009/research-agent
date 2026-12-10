@@ -288,11 +288,20 @@ def test_finalization_pipeline_ends_with_report_assembly() -> None:
         False,
     ) in edges
 
+    # LangGraph omits an edge label equal to its target name.
     assert (
         "execute_finalization",
         "assemble_final_report",
         None,
-        False,
+        True,
+    ) in edges
+
+    # The only way back is the single funded retry after a failed draft.
+    assert (
+        "execute_finalization",
+        "reserve_finalization",
+        "retry_finalization",
+        True,
     ) in edges
 
     assert (
@@ -341,6 +350,16 @@ def test_graph_has_only_expected_conditional_edges() -> None:
             "execute_critique",
             "reserve_finalization",
             "finalize",
+        ),
+        (
+            "execute_finalization",
+            "reserve_finalization",
+            "retry_finalization",
+        ),
+        (
+            "execute_finalization",
+            "assemble_final_report",
+            None,
         ),
     }
 

@@ -67,7 +67,9 @@ def test_rejected_synthesis_has_distinct_outcome_without_rejected_text(monkeypat
     result = run_offline(monkeypatch, context)
     assert result.summary.end_reason == "sufficient"
     assert result.summary.outcome == "verification_rejected"
-    assert result.summary.ai_calls.used == 5
+    # A deterministic failure (rejection=True) gets one retry: 2 more calls.
+    assert result.summary.ai_calls.used == (7 if rejection else 5)
+    assert result.summary.retry_reason == ("synthesis_format" if rejection else None)
     assert result.report.citations == []
     assert "REJECTED DRAFT" not in result.summary.model_dump_json()
     # The reason code reaches the summary and the evidence export, without

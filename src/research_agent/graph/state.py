@@ -248,8 +248,13 @@ class ResearchState(TypedDict):
     research_stop_reason: NotRequired[str]
     finalization_outcome: NotRequired[str]
     # Set only when finalization_outcome is "verification_rejected": a fixed
-    # code from research_agent.graph.rejection, never model text.
-    finalization_rejection_reason: NotRequired[str]
+    # code from research_agent.graph.rejection, never model text. A retry that
+    # succeeds sets it back to None.
+    finalization_rejection_reason: NotRequired[str | None]
+    # How many times finalization ran (at most 2; see route_after_finalization)
+    # and, when it ran twice, the fixed code that made the first attempt fail.
+    finalization_attempts: NotRequired[int]
+    finalization_retry_reason: NotRequired[str]
 
     # Whole-run usage counters.
     #

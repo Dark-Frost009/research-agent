@@ -111,6 +111,26 @@ def test_fingerprint_identifies_the_exact_input(source_dir):
     assert first.replay_of == f'reasons/cubic_vs_reno__1.json#{first.fingerprint}'
 
 
+class FirstQuoteWrongLLM(ScriptedLLM):
+    """The first draft misquotes its evidence; the second is correct."""
+
+    def generate_structured(self, *, system_prompt, user_prompt, response_model):
+        self.quote = 'A quote that is not in the excerpt.' if self.calls == 0 else EXCERPT
+        return super().generate_structured(system_prompt=system_prompt, user_prompt=user_prompt,
+                                           response_model=response_model)
+
+
+def test_replay_applies_the_same_single_retry_as_the_graph(source_dir):
+    item = replay.load_replay_inputs(source_dir)[0]
+    llm = FirstQuoteWrongLLM()
+    result = replay.replay_final_step(item, Application(llm))
+    assert llm.calls == 3  # failed draft, second draft, verification
+    summary = result.summary
+    assert summary.outcome == 'verified' and summary.rejection_reason is None
+    assert summary.retry_reason == 'quote_mismatch'
+    assert (summary.ai_calls.used, summary.ai_calls.limit) == (4, 4)
+
+
 def test_resolve_source_by_label_or_path(source_dir):
     live_dir = source_dir.parent
     assert replay.resolve_source_dir('reasons', live_dir) == source_dir
@@ -128,7 +148,8 @@ def test_replay_runs_the_real_final_step_on_frozen_evidence(source_dir):
     assert [c.evidence_ids for c in result.report.citations] == [['ev_1']]
     summary = result.summary
     assert summary.outcome == 'verified' and summary.rejection_reason is None
-    assert (summary.ai_calls.used, summary.ai_calls.limit) == (2, 2)
+    assert (summary.ai_calls.used, summary.ai_calls.limit) == (2, 4)
+    assert summary.retry_reason is None
     # Research counters describe the frozen input and are copied unchanged.
     assert (summary.searches.used, summary.page_reads.used, summary.end_reason) == (4, 3, 'sufficient')
     assert result.evidence == item.evidence and result.sources == item.sources
@@ -197,7 +218,7 @@ def test_dry_run_makes_no_ai_request(source_dir, tmp_path):
                        log=log.append, application_factory=factory)
     text = '\n'.join(log)
     assert code == 0
-    assert 'Replaying 2 saved run(s)' in text and 'at most 8 AI calls, no searches' in text
+    assert 'Replaying 2 saved run(s)' in text and 'at most 16 AI calls, no searches' in text
     assert 'Dry run: no AI request was made.' in text
     assert not (tmp_path / 'replays').exists()
 

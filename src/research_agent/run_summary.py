@@ -169,6 +169,9 @@ class RunSummary(BaseModel):
     # Why a proposed answer was rejected; only for "verification_rejected".
     # Optional so summaries saved before this field existed still load.
     rejection_reason: RejectionReason | None = None
+    # Set when the first draft failed a deterministic check and the answer
+    # was drafted once more. Optional so older summaries still load.
+    retry_reason: RejectionReason | None = None
 
     @model_validator(mode="after")
     def reason_only_for_rejections(self):
@@ -205,6 +208,12 @@ class RunSummary(BaseModel):
 
         if self.rejection_reason is not None:
             message += " " + _REJECTIONS[self.rejection_reason]
+
+        if self.retry_reason is not None:
+            message += (
+                " The first draft was discarded and the answer was drafted "
+                "once more, because: " + _REJECTIONS[self.retry_reason]
+            )
 
         return message
 
@@ -328,6 +337,13 @@ def summarize_run(
             if error
             else state.get(
                 "finalization_rejection_reason",
+            )
+        ),
+        retry_reason=(
+            None
+            if error
+            else state.get(
+                "finalization_retry_reason",
             )
         ),
     )

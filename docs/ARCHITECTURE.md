@@ -191,6 +191,25 @@ failed. It never contains model output. The codes are defined in
 Provider failures and programming errors stay operational failures. They are
 not relabeled as verification rejections.
 
+### One retry after a failed draft
+
+If the draft fails a **deterministic** check (`quote_mismatch` or
+`synthesis_format`), the graph drafts the answer once more
+(`route_after_finalization`, a conditional edge back to
+`reserve_finalization`). The second attempt:
+
+- needs a newly authorized synthesis + verifier pair from the same budget
+  policy, so a retry never runs half-funded and never past the run limit;
+- gets exactly the same prompt as the first, with nothing from the failed
+  draft in it;
+- must pass every check again, and its result replaces the first.
+
+Rejections by the **semantic verifier** are never retried: asking again until
+the verifier agrees would turn it into a lottery. There is at most one retry.
+The first attempt's code is kept as `finalization_retry_reason` and shown in
+the run summary; the unused verifier slot of the failed attempt is not
+refunded, so usage is counted conservatively.
+
 ## Budgets
 
 ### Whole-run limits
@@ -230,7 +249,8 @@ whole-run limits.
 
 Synthesis and semantic verification are reserved together as an atomic pair
 (`FINALIZATION_LLM_RESERVE=2`). Optional research can never consume this
-reserve, and the pair is never partially authorized.
+reserve, and the pair is never partially authorized. The optional retry above
+uses only capacity left after that; it does not enlarge the reserve.
 
 ## State and reducers
 
@@ -268,8 +288,9 @@ START
        │     → reserve_search …
        └── finalize
              → reserve_finalization → execute_finalization
-             → assemble_final_report
-             → END
+             → route_after_finalization
+                  ├── retry_finalization (once) → reserve_finalization …
+                  └── assemble_final_report → END
 ```
 
 Routing decisions are conditional edges, not logic hidden inside nodes.
