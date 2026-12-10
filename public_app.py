@@ -41,11 +41,9 @@ if not config.enabled and not config.auth_preview:
         live_ready = False
     from research_agent.demo import render_demo
     from research_agent.ui_theme import (
-        apply_public_styles, render_footer, render_key_points, render_public_hero,
-        render_section)
+        apply_public_styles, render_footer, render_public_hero, render_section)
     apply_public_styles()
     render_public_hero()
-    render_key_points()
     if live_ready:
         from research_agent.public_ui import render_live_research
         render_live_research(live, config.usage_db)
