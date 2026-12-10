@@ -102,6 +102,9 @@ class Batch:
     commits: set[str] = field(default_factory=set)
     models: set[str] = field(default_factory=set)
     depths: set[str] = field(default_factory=set)
+    # "live" and/or "replay"; for replays, the frozen inputs they replayed.
+    modes: set[str] = field(default_factory=set)
+    replayed_inputs: set[str] = field(default_factory=set)
     # Rejected answers by reason code, over all finished runs.
     rejections: Counter[str] = field(default_factory=Counter)
 
@@ -173,6 +176,9 @@ def load_batch(path: Path) -> Batch:
         batch.commits.add(record.git_commit or "unknown")
         batch.models.add(f"{record.worker_model} / {record.final_model}")
         batch.depths.add(record.depth)
+        batch.modes.add(record.mode)
+        if record.replay_of:
+            batch.replayed_inputs.add(record.replay_of.rsplit("#", 1)[-1])
 
         if record.status == "completed":
             batch.completed.setdefault(record.question_id, []).append(record)
@@ -349,11 +355,19 @@ def _warnings(a: Batch, b: Batch) -> list[str]:
             warnings.append(f"Batch {name} mixes models: {'; '.join(sorted(batch.models))}.")
         if len(batch.depths) > 1:
             warnings.append(f"Batch {name} mixes depths: {', '.join(sorted(batch.depths))}.")
+        if len(batch.modes) > 1:
+            warnings.append(f"Batch {name} mixes live runs and replays.")
 
     if a.models != b.models:
         warnings.append("The batches used different models, so model and code changes are mixed.")
     if a.depths != b.depths:
         warnings.append("The batches used different depths.")
+    if a.modes != b.modes:
+        warnings.append(
+            "One batch is live and the other replays saved evidence; search drift "
+            "affects only the live one.")
+    elif a.modes == {"replay"} and a.replayed_inputs != b.replayed_inputs:
+        warnings.append("The replay batches used different saved inputs.")
     if a.commits == b.commits:
         warnings.append("Both batches ran the same code version.")
 

@@ -114,6 +114,11 @@ class RunRecord(BaseModel):
     provider_limited: bool = False
     metrics: RunMetrics | None = None
     expectations: ExpectationResult | None = None
+    # "replay": only the final step was re-run on a saved run's frozen
+    # evidence (see research_agent.replay); replay_of names that source file
+    # and a fingerprint of its evidence. Defaults keep older files loadable.
+    mode: Literal["live", "replay"] = "live"
+    replay_of: str | None = None
 
     @model_validator(mode="after")
     def _consistent(self) -> RunRecord:
@@ -124,6 +129,9 @@ class RunRecord(BaseModel):
 
         if completed != (self.expectations is not None):
             raise ValueError("Only completed runs carry expectation results.")
+
+        if (self.mode == "replay") != (self.replay_of is not None):
+            raise ValueError("A replay names its source, and only a replay does.")
 
         if completed == (self.interruption_reason is not None):
             raise ValueError(

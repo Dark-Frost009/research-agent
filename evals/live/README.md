@@ -49,6 +49,36 @@ python -m research_agent.live_runner --label baseline-d5612ba --max-runs 8
 - Each file records the provider and model names, never keys. Exit code 0 means
   the batch finished, 2 means the provider ended it early, 1 means an error.
 
+## Replaying saved runs (frozen evidence)
+
+Live search results drift: the blog page behind the October CUBIC error no
+longer appears, so a new live batch cannot test a fix for it. The replay tool
+(`src/research_agent/replay.py`) re-runs **only the final step** (synthesis,
+citation checks and semantic verification) on the evidence a saved live run
+collected, using the current code and the same production graph nodes:
+
+```
+python -m research_agent.replay --from reasons --label replay-main --dry-run
+python -m research_agent.replay --from reasons --label replay-main --only cubic_vs_reno --runs 2
+```
+
+- `--from` is a saved batch label under `.local/live-evals/` or a directory.
+  Only completed runs with evidence are replayed; the question with no real
+  answer has no evidence and is skipped.
+- Each replay makes at most **2 AI calls and no searches** (a live run makes
+  about 12). Results go to `.local/replays/<label>/`, one `RunRecord` per
+  replay, marked `mode: "replay"` with `replay_of` naming the source file and
+  a fingerprint of its question, evidence and sources.
+- `--runs N` replays every input N times; the model's output still varies, so
+  compare means and ranges as with live batches. `--pause-seconds` (default
+  15) spaces requests out; a quota or overload stops the batch unsaved; the
+  same command resumes.
+- Research counters in a replay's summary (rounds, searches, sources, page
+  reads) are copied from the source run; its AI calls are the replay's own.
+- Compare two replay batches made from the **same** saved inputs with
+  `live_compare`. It warns when one batch is live and the other a replay, and
+  when two replay batches used different inputs.
+
 ## Comparing two batches
 
 ```
