@@ -1,7 +1,7 @@
 """Streamlit pieces shared by the hosted entry point.
 
-- render_outcome: the report/partial-evidence display used by both hosted modes.
-  Untrusted research text is always rendered as plain text.
+- render_outcome: the report/partial-evidence display used by both hosted modes,
+  built on the shared results_view. Untrusted research text is plain text only.
 - render_live_research: the password-gated section shown above the offline demo.
 
 Unlock state lives only in this browser session's server-side state and is tied
@@ -13,6 +13,7 @@ import hashlib
 import streamlit as st
 
 import research_agent.public_service as public
+from research_agent.results_view import render_report
 from research_agent.incomplete import ResearchInterrupted
 from research_agent.public_access import LoginLockedError, LoginUnavailableError, check_password
 from research_agent.public_execution import ResearchTimeoutError
@@ -28,32 +29,12 @@ def render_outcome(partial, result, *, key: str = '') -> None:
     if result is None:
         return
     st.subheader('Research report')
-    st.text(result.report.question)
-    # Plain text avoids executing untrusted HTML or loading remote Markdown images.
-    st.text(result.report.content)
-    if not result.report.citations:
-        st.warning('No answer with verified citations was produced.')
-    for issue in result.issues:
-        st.warning(issue)
-    with st.expander('Sources and supporting passages', expanded=True):
-        evidence = {item.id: item for item in result.evidence}
-        sources = {item.id: item for item in result.sources}
-        for index, citation in enumerate(result.report.citations, 1):
-            st.text(f'[{index}] {citation.claim_text}')
-            for evidence_id in citation.evidence_ids:
-                item = evidence[evidence_id]
-                source = sources[item.source_id]
-                st.text(source.title or source.domain)
-                st.text(source.final_url or source.url)
-                st.text(item.excerpt)
-    if result.summary:
-        st.text(result.summary.text_export())
-    st.download_button('Download report', result.text_export(),
-                       file_name='research-report.txt', mime='text/plain',
-                       key=f'{key}report_download')
-    st.download_button('Download evidence', result.json_export(),
-                       file_name='research-evidence.json', mime='application/json',
-                       key=f'{key}evidence_download')
+
+    def notes():
+        for issue in result.issues:
+            st.warning(issue)
+
+    render_report(result, key=key, notes=notes)
 
 
 def _fingerprint(stored_hash: str) -> str:

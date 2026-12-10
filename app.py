@@ -41,6 +41,7 @@ from research_agent.incomplete import (
     IncompleteResearch,
     ResearchInterrupted,
 )
+from research_agent.results_view import render_report, render_run_summary
 from research_agent.ui_service import (
     friendly_error,
     preview_depth,
@@ -280,34 +281,6 @@ def prepare_research_again(record_id):
     )
 
 
-def render_run_summary(result, *, heading: bool = False) -> None:
-    """Render exact run details without making them the primary UI."""
-
-    if heading:
-        st.subheader("Run summary")
-
-    summary = getattr(result, "summary", None)
-
-    if summary is None:
-        st.caption(
-            "A detailed run summary was not recorded for this older result."
-        )
-        a, b, c = st.columns(3)
-        a.metric("Research rounds", result.iterations)
-        b.metric("Searches", result.searches)
-        c.metric("Sources found", len(result.sources))
-        return
-
-    st.text(summary.stop_message)
-    st.text(summary.outcome_message)
-    st.table(summary.rows())
-    st.caption(
-        "Budget used counts committed reservations, including failed attempts "
-        "and reserved final verification calls. These are not provider "
-        "billing or token totals."
-    )
-
-
 def render_research_notes(result) -> None:
     """Keep warnings available while avoiding redundant success-screen noise."""
 
@@ -340,47 +313,6 @@ def render_research_notes(result) -> None:
 
         for issue in issues:
             st.warning(issue)
-
-
-def render_status_badge(result) -> None:
-    """Render a simple user-facing trust/completeness badge."""
-
-    citations = bool(result.report.citations)
-    summary = getattr(result, "summary", None)
-    end_reason = getattr(summary, "end_reason", None)
-
-    if not citations:
-        css_class = "ra-badge-incomplete"
-        label = "No verified answer"
-        icon = "●"
-    elif end_reason == "sufficient":
-        css_class = "ra-badge-verified"
-        label = "Verified"
-        icon = "✓"
-    else:
-        css_class = "ra-badge-partial"
-        label = "Verified partial answer"
-        icon = "◐"
-
-    st.markdown(
-        (
-            f'<div class="ra-badge {css_class}">'
-            f"{icon} {escape(label)}"
-            "</div>"
-        ),
-        unsafe_allow_html=True,
-    )
-
-
-def render_answer_text(content: str) -> None:
-    """Render provider text as plain Streamlit text.
-
-    Keeping the answer as a real ``st.text`` element preserves the existing
-    UI/test contract while the surrounding layout provides the visual
-    hierarchy.
-    """
-
-    st.text(content)
 
 
 def render_developer_tools(*, compact: bool = False) -> None:
@@ -682,6 +614,10 @@ def render_sidebar(history) -> bool:
         )
         render_backup_controls(history)
 
+        st.divider()
+        # Rarely needed, so kept out of the main question flow.
+        render_developer_tools()
+
     return compare_runs
 
 
@@ -696,7 +632,8 @@ def render_research_controls(*, compact: bool = False):
         key="research_depth",
     )
 
-    st.caption(
+    description, details = st.columns([4, 1], vertical_alignment="center")
+    description.caption(
         DEPTH_DESCRIPTIONS.get(
             depth_name,
             "Research with the selected depth.",
@@ -713,15 +650,7 @@ def render_research_controls(*, compact: bool = False):
         st.error(friendly_error(exc))
 
     if depth_limits is not None:
-        if compact:
-            depth_container = st.popover("Depth details")
-        else:
-            depth_container = st.expander(
-                "Depth details",
-                expanded=False,
-            )
-
-        with depth_container:
+        with details.popover("Details", use_container_width=True):
             st.caption(depth_limits.summary)
             st.caption(
                 "Your configured caps may reduce these limits. Every mode "
@@ -745,21 +674,6 @@ def render_research_controls(*, compact: bool = False):
             type="primary",
             disabled=not depth_ready,
             use_container_width=True,
-        )
-
-    if compact:
-        about_container = st.popover("About this workspace")
-    else:
-        about_container = st.expander(
-            "About this workspace",
-            expanded=False,
-        )
-
-    with about_container:
-        st.caption(
-            "Uses your configured Gemini and Tavily services. Reports and "
-            "incomplete runs are saved on this computer. Open them from "
-            "Saved research in the sidebar."
         )
 
     return question, submitted, depth_name
@@ -927,10 +841,7 @@ def render_incomplete_research(partial, history) -> None:
 
     st.divider()
     st.subheader("Incomplete research")
-    st.markdown(
-        '<div class="ra-badge ra-badge-incomplete">● Incomplete</div>',
-        unsafe_allow_html=True,
-    )
+    st.badge("Incomplete", icon=":material/pending:", color="orange")
     st.markdown(
         f'<div class="ra-question">{escape(partial.question)}</div>',
         unsafe_allow_html=True,
@@ -1047,49 +958,6 @@ def retry_completed_save(result, history) -> None:
             st.rerun()
 
 
-def render_citations(result) -> None:
-    """Render verified claims first, with source and evidence detail on demand."""
-
-    if not result.report.citations:
-        st.info("No verified citations are available for this report.")
-        return
-
-    evidence_lookup = {
-        item.id: item
-        for item in result.evidence
-    }
-
-    for index, citation in enumerate(
-        result.report.citations,
-        start=1,
-    ):
-        with st.container(border=True):
-            st.markdown(f"**Claim {index}**")
-            # claim_text is model-written from untrusted evidence: plain text.
-            st.text(citation.claim_text)
-
-            sources = result.citation_sources(citation)
-            if sources:
-                st.caption("Sources")
-
-            for source in sources:
-                st.text(source.title or source.domain)
-                url = safe_source_url(source)
-                if url:
-                    st.link_button("Open source", url)
-                else:
-                    st.caption("Source link unavailable.")
-
-            with st.expander(
-                f"Supporting evidence for claim {index}",
-                expanded=False,
-            ):
-                for evidence_id in citation.evidence_ids:
-                    item = evidence_lookup.get(evidence_id)
-                    if item is not None:
-                        st.text(item.excerpt)
-
-
 def render_all_sources(result) -> None:
     """Keep every discovered source available without overwhelming the report."""
 
@@ -1125,67 +993,31 @@ def render_all_sources(result) -> None:
 
 
 def render_completed_research(result) -> None:
-    """Render the answer first and keep technical detail secondary."""
+    """Render the shared report view, plus local-only notes and sources."""
 
     st.divider()
-    st.markdown(
-        '<div class="ra-section-label">Research report</div>',
-        unsafe_allow_html=True,
-    )
-    render_status_badge(result)
-
+    note = None
     if st.session_state.get("saved_report_id"):
         created = result.report.created_at.astimezone(timezone.utc)
-        st.caption(
-            "Saved on this computer · "
-            + created.strftime("%d %b %Y, %H:%M UTC")
-        )
-
-    st.markdown(
-        f'<div class="ra-question">{escape(result.report.question)}</div>',
-        unsafe_allow_html=True,
-    )
-
-    if not result.report.citations:
-        st.warning(
-            "This run did not produce an answer with verified citations."
-        )
-
-    st.subheader("Answer")
-    render_answer_text(result.report.content)
-
-    render_research_notes(result)
-
-    st.subheader("Sources & evidence")
-    render_citations(result)
-    render_all_sources(result)
-
-    with st.expander("Run details", expanded=False):
-        if getattr(result, "depth", None) is not None:
-            st.caption("This run: " + result.depth.summary)
-        render_run_summary(result)
-
-    left, right = st.columns(2)
-    left.download_button(
-        "Download report (.txt)",
-        result.text_export(),
-        file_name="research-report.txt",
-        mime="text/plain",
-        use_container_width=True,
-    )
-    right.download_button(
-        "Download evidence (.json)",
-        result.json_export(),
-        file_name="research-evidence.json",
-        mime="application/json",
-        use_container_width=True,
+        note = "Saved on this computer · " + created.strftime("%d %b %Y, %H:%M UTC")
+    render_report(
+        result,
+        key="local_",
+        note=note,
+        notes=lambda: render_research_notes(result),
+        extra_sources=lambda: render_all_sources(result),
     )
 
 
 def render_how_it_works() -> None:
     """Preserve the existing workflow explanation without dominating the page."""
 
-    with st.expander("How the research process works", expanded=False):
+    with st.expander("About this workspace", expanded=False):
+        st.caption(
+            "Uses your configured Gemini and Tavily services. Reports and "
+            "incomplete runs are saved on this computer. Open them from "
+            "Saved research in the sidebar."
+        )
         a, b, c = st.columns(3)
         a.markdown(
             "**1 · Explore**\n\n"
@@ -1247,12 +1079,10 @@ if viewing_research:
         "Start new research",
         expanded=bool(retry_notice),
     ):
-        render_developer_tools(compact=True)
         question, submitted, depth_name = render_research_controls(
             compact=True
         )
 else:
-    render_developer_tools()
     question, submitted, depth_name = render_research_controls()
 
 if retry_notice:
