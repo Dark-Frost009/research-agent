@@ -162,19 +162,8 @@ def render_demo(*, public_mode: bool = False, live_available: bool = False) -> N
 
     st.warning(NOTICE)
 
-    if public_mode and live_available:
-        st.caption(
-            "This fixed portfolio example works without API keys or internet "
-            "access. Live research is available above with a password; saved "
-            "research history is disabled on this public deployment."
-        )
-    elif public_mode:
-        st.caption(
-            "This fixed portfolio example works without API keys or internet "
-            "access. Live research and saved research history are disabled "
-            "on this public deployment."
-        )
-    else:
+    # On the public page, the section heading above already explains the demo.
+    if not public_mode:
         st.caption(
             "This fixed example works without API keys or internet access. "
             "It is never saved to research history. Turn off Offline demo "

@@ -1,0 +1,21 @@
+# Shared look for the local app (app.py) and the public site (public_app.py).
+# Presentation only: no server, security or behaviour settings live here.
+# A calm teal accent replaces Streamlit's default red, which reads as an error
+# colour in an app whose job is to show what was verified.
+
+[theme]
+base = "light"
+primaryColor = "#0F766E"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F3F6F6"
+textColor = "#1E293B"
+linkColor = "#0F766E"
+borderColor = "#E2E8F0"
+showWidgetBorder = true
+baseRadius = "0.6rem"
+buttonRadius = "0.6rem"
+headingFontWeights = [700, 650, 600, 600, 600, 600]
+
+[theme.sidebar]
+backgroundColor = "#F3F6F6"
+secondaryBackgroundColor = "#FFFFFF"

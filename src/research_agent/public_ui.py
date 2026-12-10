@@ -66,11 +66,9 @@ def clear_live_session() -> None:
 
 
 def _render_unlock(stored_hash: str, usage_db) -> None:
-    st.write('Run the agent on your own question with live Gemini and Tavily. '
-             'Ask the author for the password.')
-    with st.form('live_access', clear_on_submit=True):
+    with st.form('live_access', clear_on_submit=True, border=False):
         st.text_input('Password', type='password', key='live_password_input', max_chars=256)
-        submitted = st.form_submit_button('Unlock live research')
+        submitted = st.form_submit_button('Unlock live research', type='primary')
     if not submitted:
         return
     password = st.session_state.get('live_password_input') or ''
@@ -91,14 +89,15 @@ def _render_unlock(stored_hash: str, usage_db) -> None:
 
 def _render_research(live) -> None:
     st.success('Live research is unlocked in this browser tab.')
-    st.caption('Questions and source pages are sent to Gemini and Tavily. '
-               'Do not enter confidential information. Nothing is saved on this server.')
-    st.caption(f'Per run: 1 research round, 2 searches, 4 sources, 12 AI calls and a three-minute '
-               f'cutoff. Shared by everyone with the password: {public.LIVE_HOURLY} runs per hour, '
-               f'{public.LIVE_DAILY} per day, one at a time. Failed runs count.')
-    with st.form('live_research'):
-        st.text_area('Research question', key='live_question', max_chars=2000)
-        start = st.form_submit_button('Start live research')
+    with st.form('live_research', border=False):
+        st.text_area('Research question', key='live_question', max_chars=2000,
+                     placeholder='For example: How does TCP CUBIC differ from Reno?')
+        start = st.form_submit_button('Start live research', type='primary')
+    st.caption('Questions and source pages are sent to Gemini and Tavily, so do not enter '
+               'confidential information. Nothing is saved on this server. '
+               f'Each run: 1 research round, 2 searches, 4 sources, 12 AI calls, up to three '
+               f'minutes. Shared by everyone with the password: {public.LIVE_HOURLY} runs per '
+               f'hour, {public.LIVE_DAILY} per day, one at a time. Failed runs count.')
     st.button('Lock live research', on_click=clear_live_session)
     if start:
         st.session_state.pop('live_result', None)
@@ -135,7 +134,10 @@ def render_live_research(live, usage_db) -> None:
     unlocked = unlocked_for == _fingerprint(stored_hash)
     if unlocked_for is not None and not unlocked:
         clear_live_session()  # the password changed since this tab was unlocked
-    with st.expander('🔐 Live research (password required)', expanded=unlocked):
+    from research_agent.ui_theme import render_section
+    render_section('Try it live', 'Run the agent on your own question with live web search. '
+                   'Access needs a password from the author.')
+    with st.container(border=True):
         if unlocked:
             _render_research(live)
         else:

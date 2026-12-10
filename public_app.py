@@ -21,10 +21,10 @@ def clear_private_session():
 
 
 st.set_page_config(page_title='Research Agent', page_icon='🔎')
-st.title('Research Agent')
 try:
     config = PublicConfig()
 except Exception:
+    st.title('Research Agent')
     st.error('The public service configuration is invalid. Contact the operator.')
     st.stop()
 
@@ -39,17 +39,21 @@ if not config.enabled and not config.auth_preview:
         live_ready = live.ready
     except Exception:
         live_ready = False
+    from research_agent.demo import render_demo
+    from research_agent.ui_theme import (
+        apply_public_styles, render_footer, render_key_points, render_public_hero,
+        render_section)
+    apply_public_styles()
+    render_public_hero()
+    render_key_points()
     if live_ready:
-        st.info('Public portfolio demo below · Live research needs a password. '
-                'Saved research history is disabled on this deployment.')
         from research_agent.public_ui import render_live_research
         render_live_research(live, config.usage_db)
-    else:
-        st.info('Public portfolio demo · Live Gemini/Tavily research and saved '
-                'research history are disabled on this deployment.')
-    from research_agent.demo import render_demo
+    render_section('Sample report', 'A fixed example with fictional sources. No password needed.')
     render_demo(public_mode=True, live_available=live_ready)
+    render_footer()
     st.stop()
+st.title('Research Agent')
 st.write('Research a question using your own Gemini and Tavily API keys.')
 
 if st.user.get('is_logged_in') is not True:
