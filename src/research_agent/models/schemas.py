@@ -143,22 +143,3 @@ class ResearchReport(_BaseSchema):
     content: str = Field(min_length=1)
     citations: list[Citation] = Field(default_factory=list)
     created_at: AwareDatetime = Field(default_factory=_utcnow)
- 
- 
-class RunMetrics(_BaseSchema):
-    """Aggregate counters for one research run.
- 
-    Not wired into graph state in Phase 1 - most of these are meant to
-    be derived at the end of a run from the lengths of accumulated
-    state lists, plus whatever explicit counters (LLM calls, timing)
-    get added once real providers exist.
-    """
- 
-    run_id: str = Field(min_length=1)
-    iterations_used: int = Field(ge=0)
-    total_search_queries: int = Field(ge=0)
-    total_sources: int = Field(ge=0)
-    total_evidence_extracted: int = Field(ge=0)
-    total_llm_calls: Optional[int] = Field(default=None, ge=0)
-    duration_seconds: Optional[float] = Field(default=None, ge=0)
-    errors: list[str] = Field(default_factory=list)

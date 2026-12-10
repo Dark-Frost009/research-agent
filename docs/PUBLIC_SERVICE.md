@@ -117,8 +117,8 @@ not TOML booleans. The nested `auth.expose_tokens` remains a TOML boolean.
 ## Password-gated live research
 
 A second, separate live mode runs on the **operator's own keys** for people the
-operator gives a password to (for example, recruiters). It appears as a collapsed
-"Live research (password required)" section above the fictional demo, only when
+operator gives a password to (for example, recruiters). It appears as a bordered
+**Try it live** box above the sample report, only when
 the bring-your-own-keys mode is off (`PUBLIC_ENABLED` and `PUBLIC_AUTH_PREVIEW`
 false) and every setting below is present and valid. Otherwise the page is the
 demo alone; a missing or malformed setting never shows an error to visitors.

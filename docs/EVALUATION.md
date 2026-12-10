@@ -154,3 +154,48 @@ inexactly.
 - Mostly one model and one depth setting.
 - 8 questions.
 - Correctness was judged by the developer, not a blind rater.
+
+## Findings (December 2026)
+
+### Replays on frozen evidence
+
+Live search changes over time: by December the blog page behind the CUBIC
+error no longer came up, so a new live batch could not test a fix for it. The
+replay tool (`python -m research_agent.replay`, see
+[evals/live/README.md](../evals/live/README.md#replaying-saved-runs-frozen-evidence))
+re-runs only the final step on the evidence saved by an earlier live run:
+2 AI calls and no searches per replay.
+
+Replaying the 12 October runs that had evidence, twice each:
+
+- **23 of 24 verified**, 1 rejected (`synthesis_format`).
+- **The CUBIC error came back in 4 of 4** CUBIC replays, so it is a usable
+  test case again.
+- **The October `python_313` rejection did not recur** on identical evidence,
+  so it was model variability, not the evidence.
+- **Noise on identical input is large:** one input gave 8 claims live and 3–4
+  in replays.
+
+Details: [REPLAY_BASELINE.md](REPLAY_BASELINE.md).
+
+### Two experiments that did not work: corroboration labels
+
+The idea was to show, for each claim, how many different sites support it, so a
+claim backed by a single blog (like the CUBIC error) stands out. Success
+criteria were written before each measurement.
+
+- **AI version** (the verifier names other supporting excerpts): it named
+  corroboration in 1 of 17 claims, so almost every claim showed "1 site" and
+  the label warned about nothing. Not merged; the branch
+  `corroboration-labels` keeps it.
+- **Plain word matching** (another site's excerpt shares at least 60% of the
+  claim's content words and all its numbers), measured on the 24 replays with
+  no AI calls: it kept the CUBIC error at 1 site (4 of 4) and 25 of 27 matches
+  read as real agreement, but only **23% of claims got 2+ sites** against a
+  target of 40%. Lowering the threshold to reach 50% made the wrong CUBIC claim
+  look corroborated in 2 of 4. Not built.
+
+**Lesson:** deciding whether two excerpts state the same fact is a semantic
+task. The cheap AI route under-reports, and word overlap cannot be loosened
+without inventing agreement. A real attempt would need a dedicated model call,
+measured with replays against this baseline.

@@ -80,9 +80,18 @@ Every answer in the pilot was read by hand. Some highlights:
   its source is right. One blog's error about TCP CUBIC appeared in all 12
   verified CUBIC answers. An AI contradiction check did not catch it (0 of 4
   runs against a target of 3), so it was not shipped.
+- **Replays on frozen evidence.** A replay tool re-runs only the final step on
+  saved evidence (2 AI calls, no searches). Replaying the October runs gave 23 of
+  24 verified and brought back the CUBIC error in 4 of 4, so fixes can be tested
+  against it even though live search no longer returns that blog page.
+- **Two corroboration attempts, both not shipped.** Labelling how many sites
+  support each claim failed its success criteria twice: an AI version named
+  corroboration in 1 of 17 claims, and plain word matching gave 2+ sites to only
+  23% of claims (target 40%). Loosening the matching made the known wrong CUBIC
+  claim look corroborated.
 - **Free-tier reliability.** Gemini's free tier often returned 503 (overloaded).
-  The local app now retries temporary errors (408/500/502/503/504) with backoff,
-  but never retries quota errors.
+  The local app and the password-protected live mode now retry temporary errors
+  (408/500/502/503/504) with backoff, but never retry quota errors.
 
 **Full method and numbers:** [docs/EVALUATION.md](docs/EVALUATION.md).
 
@@ -139,7 +148,8 @@ The hosted app is at <https://research-agent-frosty.streamlit.app/>. It opens on
 clearly labeled fictional demo (sample report, evidence and run summary), with
 no live AI or search calls.
 
-Above the demo, **live research is available with a password** from the author.
+A **Try it live** box above the sample report runs **live research with a
+password** from the author.
 It runs on the author's free-tier Gemini and Tavily keys, with Quick-depth limits
 per run, 5 runs per hour and 20 per day shared by everyone, one at a time, and a
 site-wide lock after repeated wrong passwords. Only a salted scrypt hash of the
@@ -158,8 +168,10 @@ when idle, so the first visit can take a minute.
 python -m pytest -q
 ```
 
-- **2,460 tests** pass on the current `main`. They need no network or API keys:
+- **2,473 tests** pass on the current `main`. They need no network or API keys:
   every provider is scripted or mocked.
+- **GitHub Actions** runs the same suite on every push and pull request
+  ([.github/workflows/tests.yml](.github/workflows/tests.yml)).
 - **Coverage** includes:
   - budgets and reducers
   - URL safety
@@ -191,7 +203,9 @@ python -m pytest -q
 
 ```text
 app.py                 local app (opt-in) / falls back to the public entry point
-public_app.py          public bring-your-own-keys entry point
+public_app.py          public entry point (demo, password live mode, BYOK)
+.streamlit/config.toml shared theme for both apps
+.github/workflows/     offline test suite on every push and pull request
 src/research_agent/
   graph/               LangGraph state, budgets, builder, nodes, rejection codes
   llm/                 provider-neutral client + Gemini adapter
@@ -199,6 +213,9 @@ src/research_agent/
   prompts/             planner, evidence, critic, synthesis, verification prompts
   tools/               URL safety, safe fetching, Tavily search
   live_*.py            live-evaluation runner, metrics, questions, comparison
+  replay.py            re-run the final step on saved evidence
+  results_view.py      report view shared by both apps
+  ui_theme.py          public page header, sections and footer
 tests/                 software correctness (offline)
 evals/                 offline scenarios and live-evaluation question set
 docs/                  architecture, user guide, evaluation, public service

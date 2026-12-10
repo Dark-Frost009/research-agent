@@ -115,7 +115,7 @@ partial run, because no persistent checkpointer is used.
 
 ## Offline demo
 
-Under **Developer tools**, turn on **Offline demo** to explore a hand-written,
+Under **Developer tools**, at the bottom of the sidebar, turn on **Offline demo** to explore a hand-written,
 fictional example. It makes no AI calls, no searches and no page fetches, needs
 no keys, and never touches your history.
 

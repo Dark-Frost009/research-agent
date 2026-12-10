@@ -16,7 +16,6 @@ from research_agent.models.schemas import (
     CritiqueResult,
     Evidence,
     ResearchReport,
-    RunMetrics,
     SearchResult,
     Source,
     SubQuestion,
@@ -108,18 +107,6 @@ def test_research_report_happy_path():
     )
     assert len(report.citations) == 1
     assert report.created_at.tzinfo is not None  # default factory is aware
-
-
-def test_run_metrics_happy_path():
-    metrics = RunMetrics(
-        run_id="run_1",
-        iterations_used=1,
-        total_search_queries=3,
-        total_sources=2,
-        total_evidence_extracted=4,
-    )
-    assert metrics.total_search_queries == 3
-    assert metrics.errors == []  # default
 
 
 # ---------------------------------------------------------------------------
@@ -222,16 +209,6 @@ def _valid_research_report_kwargs():
     )
 
 
-def _valid_run_metrics_kwargs():
-    return dict(
-        run_id="run_1",
-        iterations_used=1,
-        total_search_queries=1,
-        total_sources=1,
-        total_evidence_extracted=1,
-    )
-
-
 REQUIRED_NON_EMPTY_FIELDS = [
     (SubQuestion, _valid_subquestion_kwargs, "id"),
     (SubQuestion, _valid_subquestion_kwargs, "question"),
@@ -250,7 +227,6 @@ REQUIRED_NON_EMPTY_FIELDS = [
     (Citation, _valid_citation_kwargs, "claim_text"),
     (ResearchReport, _valid_research_report_kwargs, "question"),
     (ResearchReport, _valid_research_report_kwargs, "content"),
-    (RunMetrics, _valid_run_metrics_kwargs, "run_id"),
 ]
 
 
@@ -454,46 +430,3 @@ def test_research_report_naive_created_at_rejected():
             **_valid_research_report_kwargs(),
             created_at=datetime(2024, 1, 1),
         )
-
-
-# ---------------------------------------------------------------------------
-# RunMetrics (requirement 9)
-# ---------------------------------------------------------------------------
-
-
-@pytest.mark.parametrize(
-    "field_name, negative_value",
-    [
-        ("iterations_used", -1),
-        ("total_search_queries", -1),
-        ("total_sources", -1),
-        ("total_evidence_extracted", -1),
-        ("total_llm_calls", -1),
-        ("duration_seconds", -1.0),
-    ],
-)
-def test_run_metrics_rejects_negative_values(
-    field_name,
-    negative_value,
-):
-    kwargs = _valid_run_metrics_kwargs()
-    kwargs[field_name] = negative_value
-
-    with pytest.raises(ValidationError):
-        RunMetrics(**kwargs)
-
-
-def test_run_metrics_zero_is_valid_everywhere():
-    metrics = RunMetrics(
-        run_id="run_1",
-        iterations_used=0,
-        total_search_queries=0,
-        total_sources=0,
-        total_evidence_extracted=0,
-        total_llm_calls=0,
-        duration_seconds=0.0,
-    )
-
-    assert metrics.iterations_used == 0
-    assert metrics.total_llm_calls == 0
-    assert metrics.duration_seconds == 0.0
