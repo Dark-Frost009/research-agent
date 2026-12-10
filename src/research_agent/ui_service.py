@@ -19,6 +19,8 @@ from research_agent.graph.execution import research_run_config
 from research_agent.run_summary import RunSummary, summarize_run
 from pydantic import ValidationError
 
+from research_agent.corroboration import support_label, supporting_sites
+
 
 STAGES = {
     "reserve_initial_iteration": "Planning your research",
@@ -54,10 +56,25 @@ class CompletedResearch:
             found[source.id] = source
         return list(found.values())
 
+    def support_sites(self, citation) -> list[str]:
+        """Distinct websites backing this claim (see research_agent.corroboration)."""
+        return supporting_sites(
+            citation,
+            {item.id: item for item in self.evidence},
+            {item.id: item for item in self.sources},
+        )
+
+    def support_label(self, citation) -> str:
+        return support_label(len(self.support_sites(citation)))
+
+    @property
+    def single_site_count(self) -> int:
+        return sum(len(self.support_sites(citation)) <= 1 for citation in self.report.citations)
+
     def text_export(self) -> str:
         lines = [self.report.question, "", self.report.content, "", "SOURCES AND SUPPORT"]
         for index, citation in enumerate(self.report.citations, 1):
-            lines += ["", f"[{index}] {citation.claim_text}"]
+            lines += ["", f"[{index}] {citation.claim_text}", f"  {self.support_label(citation)}"]
             for source in self.citation_sources(citation):
                 url = safe_source_url(source)
                 lines.append(f"  {source.title or source.domain}: {url or 'Link unavailable'}")

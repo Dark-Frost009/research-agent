@@ -35,11 +35,16 @@ def render_outcome(partial, result, *, key: str = '') -> None:
         st.warning('No answer with verified citations was produced.')
     for issue in result.issues:
         st.warning(issue)
+    single = result.single_site_count
+    if single:
+        st.info(f'{single} of {len(result.report.citations)} claims are supported by only one '
+                'website. Checked quotes show what a source says, not whether it is right.')
     with st.expander('Sources and supporting passages', expanded=True):
         evidence = {item.id: item for item in result.evidence}
         sources = {item.id: item for item in result.sources}
         for index, citation in enumerate(result.report.citations, 1):
             st.text(f'[{index}] {citation.claim_text}')
+            st.caption(result.support_label(citation))
             for evidence_id in citation.evidence_ids:
                 item = evidence[evidence_id]
                 source = sources[item.source_id]

@@ -125,6 +125,11 @@ class Citation(_BaseSchema):
     id: str = Field(min_length=1)
     claim_text: str = Field(min_length=1)
     evidence_ids: list[str] = Field(min_length=1)
+    # Other evidence that the verifier judged to also support this claim,
+    # checked by Python to be real. Used only to count how many websites back
+    # the claim (see research_agent.corroboration); it never makes a claim
+    # verified. Empty for reports saved before this field existed.
+    corroborated_by: list[str] = Field(default_factory=list)
  
  
 class CritiqueResult(_BaseSchema):

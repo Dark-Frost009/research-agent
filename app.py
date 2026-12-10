@@ -1059,6 +1059,15 @@ def render_citations(result) -> None:
         for item in result.evidence
     }
 
+    single = result.single_site_count
+    if single:
+        # Fixed wording; only the counts vary. A count, not a verdict.
+        st.info(
+            f"{single} of {len(result.report.citations)} claims are supported "
+            "by only one website. Checked quotes show what a source says, not "
+            "whether the source is right."
+        )
+
     for index, citation in enumerate(
         result.report.citations,
         start=1,
@@ -1067,6 +1076,7 @@ def render_citations(result) -> None:
             st.markdown(f"**Claim {index}**")
             # claim_text is model-written from untrusted evidence: plain text.
             st.text(citation.claim_text)
+            st.caption(result.support_label(citation))
 
             sources = result.citation_sources(citation)
             if sources:

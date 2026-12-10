@@ -137,6 +137,12 @@ def _print_report(
                 f"{evidence_ids}"
             )
 
+            if citation.corroborated_by:
+                print(
+                    "  Also supported by: "
+                    + ", ".join(citation.corroborated_by)
+                )
+
 
 def main() -> int:
     """Run the command-line application."""

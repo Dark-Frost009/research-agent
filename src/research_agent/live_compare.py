@@ -60,6 +60,9 @@ QUALITY_METRICS: tuple[tuple[str, str], ...] = (
     ("duplicate_claims", "duplicate claims"),
     ("facts_found", "facts found (share)"),
     ("pitfalls", "pitfalls flagged"),
+    ("single_site_ratio", "claims on 1 site (share)"),
+    ("mean_sites_per_claim", "sites per claim"),
+    ("pitfall_one_site", "wrong claims on 1 site (share)"),
 )
 
 # Measured over all finished runs: what it cost.
@@ -224,6 +227,11 @@ def score_run(record: RunRecord, question: LiveQuestion) -> dict[str, float | No
             else None
         ),
         "pitfalls": float(len(expected.pitfalls_flagged)),
+        "single_site_ratio": metrics.single_site_ratio,
+        "mean_sites_per_claim": metrics.mean_sites_per_claim,
+        # Of the claims that state a known-wrong pitfall, the share labelled
+        # "1 site". None when no claim states one.
+        "pitfall_one_site": _share_one_site(expected.pitfall_claim_sites),
         "abstained": (
             None
             if expected.abstain_ok is None
@@ -492,3 +500,12 @@ def main(
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
+
+def _share_one_site(pitfall_claim_sites) -> float | None:
+    counts = [count for counts in pitfall_claim_sites.values() for count in counts]
+    return (
+        round(sum(1 for count in counts if count <= 1) / len(counts), 4)
+        if counts
+        else None
+    )

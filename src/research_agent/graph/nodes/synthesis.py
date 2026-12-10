@@ -721,13 +721,29 @@ class Synthesizer:
         #
         # The SAME parent two-call authorization is supplied to the verifier.
         # It does not perform a second budget decision.
-        self._verifier.verify(
+        #
+        # The verifier also receives every evidence excerpt by its controlled
+        # handle, so it can name other excerpts that state the same fact as a
+        # claim. That only feeds a "Supported by N sites" count; it never
+        # makes a claim count as supported.
+        verification = self._verifier.verify(
             content=response.content,
             claims=verification_claims,
             finalization_authorization=(
                 call.authorization
             ),
+            evidence_catalog={
+                handle: item.excerpt
+                for handle, item in evidence_lookup.items()
+            },
         )
+
+        # Claim handles are C1, C2, ... in claim order (see the verifier).
+        # The verifier has already dropped invalid, repeated and own handles.
+        corroborating_handles = {
+            verdict.claim_handle: verdict.also_supported_by
+            for verdict in verification.claim_verdicts
+        }
 
         # Trusted Citation IDs are generated only after BOTH:
         #
@@ -749,12 +765,18 @@ class Synthesizer:
         ] = []
 
         for (
-            citation_id,
-            claim,
-        ) in zip(
-            citation_ids,
-            response.claims,
-            strict=True,
+            index,
+            (
+                citation_id,
+                claim,
+            ),
+        ) in enumerate(
+            zip(
+                citation_ids,
+                response.claims,
+                strict=True,
+            ),
+            start=1,
         ):
             evidence_ids = [
                 evidence_lookup[
@@ -762,6 +784,16 @@ class Synthesizer:
                 ].id
                 for support
                 in claim.evidence_support
+            ]
+
+            # Resolved to trusted Evidence IDs only here, after verification.
+            corroborated_by = [
+                evidence_lookup[handle].id
+                for handle in corroborating_handles.get(
+                    f"C{index}",
+                    [],
+                )
+                if handle in evidence_lookup
             ]
 
             citations.append(
@@ -773,6 +805,7 @@ class Synthesizer:
                     evidence_ids=(
                         evidence_ids
                     ),
+                    corroborated_by=corroborated_by,
                 )
             )
 

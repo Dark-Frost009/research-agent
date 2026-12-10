@@ -30,6 +30,8 @@ from pydantic import (
     field_validator,
 )
 
+from research_agent.corroboration import site_name
+
 
 class _Frozen(BaseModel):
     model_config = ConfigDict(
@@ -78,6 +80,12 @@ class RunMetrics(_Frozen):
 
     issues: int
     budgets: dict[str, Budget]
+
+    # Corroboration: how many different websites back each claim (own
+    # evidence plus corroborated_by). Defaults keep older records loadable.
+    single_site_claims: int = 0
+    single_site_ratio: float | None = None
+    mean_sites_per_claim: float | None = None
 
 
 class Pitfall(_Frozen):
@@ -145,6 +153,9 @@ class ExpectationResult(_Frozen):
     pitfalls_flagged: list[str]
     # None when the question does not expect an abstention.
     abstain_ok: bool | None
+    # For each flagged pitfall, the site count of every CLAIM that states it.
+    # Measures whether known-wrong claims get the "1 site" label.
+    pitfall_claim_sites: dict[str, list[int]] = Field(default_factory=dict)
 
 
 # Phrases that count as "the answer says it could not establish this".
@@ -212,6 +223,42 @@ def _excerpt_key(
     return (
         item["source_id"],
         " ".join(item["excerpt"].split()),
+    )
+
+
+def _claim_sites(
+    citation: Mapping,
+    evidence_by_id: Mapping[str, Mapping],
+    domain_by_source: Mapping[str, str],
+) -> int:
+    """Distinct supporting sites of one exported citation (see corroboration)."""
+
+    sites: set[str] = set()
+
+    for evidence_id in [
+        *(citation.get("evidence_ids") or []),
+        *(citation.get("corroborated_by") or []),
+    ]:
+        item = evidence_by_id.get(evidence_id)
+        domain = domain_by_source.get(item["source_id"]) if item else None
+
+        if domain:
+            sites.add(site_name(domain))
+
+    return len(sites)
+
+
+def _site_lookups(
+    evidence: list,
+    sources: list,
+) -> tuple[dict[str, Mapping], dict[str, str]]:
+    return (
+        {item["id"]: item for item in evidence},
+        {
+            item["id"]: item["domain"]
+            for item in sources
+            if isinstance(item.get("domain"), str)
+        },
     )
 
 
@@ -313,6 +360,13 @@ def compute_run_metrics(
 
     issues = export.get("issues") or []
 
+    _, domain_by_source = _site_lookups(evidence, sources)
+    site_counts = [
+        _claim_sites(citation, evidence_by_id, domain_by_source)
+        for citation in citations
+    ]
+    single_site = sum(1 for count in site_counts if count <= 1)
+
     return RunMetrics(
         outcome=str(summary.get("outcome", "unknown")),
         end_reason=summary.get("end_reason"),
@@ -346,6 +400,13 @@ def compute_run_metrics(
         ),
         issues=len(issues),
         budgets=budgets,
+        single_site_claims=single_site,
+        single_site_ratio=_ratio(single_site, len(citations)),
+        mean_sites_per_claim=(
+            round(sum(site_counts) / len(site_counts), 4)
+            if site_counts
+            else None
+        ),
     )
 
 
@@ -355,9 +416,10 @@ def check_expectations(
 ) -> ExpectationResult:
     """Check one run's answer against a question's written-down expectations."""
 
-    report, _, _, summary = _parts(export)
+    report, evidence, sources, summary = _parts(export)
 
     content: str = report["content"]
+    evidence_by_id, domain_by_source = _site_lookups(evidence, sources)
 
     # Whole-word, case-insensitive matching. Plain substring matching would
     # find "BIC" inside "CUBIC" and wrongly count that fact as present.
@@ -376,6 +438,7 @@ def check_expectations(
 
     sentences = _SENTENCE_END.split(content)
     flagged: list[str] = []
+    pitfall_claim_sites: dict[str, list[int]] = {}
 
     for pitfall in expectations.pitfalls:
         pattern = re.compile(pitfall.pattern, re.IGNORECASE)
@@ -391,6 +454,13 @@ def check_expectations(
             for sentence in sentences
         ):
             flagged.append(pitfall.name)
+            pitfall_claim_sites[pitfall.name] = [
+                _claim_sites(citation, evidence_by_id, domain_by_source)
+                for citation in report["citations"]
+                if isinstance(citation.get("claim_text"), str)
+                and pattern.search(citation["claim_text"])
+                and not (unless and unless.search(citation["claim_text"]))
+            ]
 
     abstain_ok: bool | None = None
 
@@ -406,4 +476,5 @@ def check_expectations(
         missing_facts=missing,
         pitfalls_flagged=flagged,
         abstain_ok=abstain_ok,
+        pitfall_claim_sites=pitfall_claim_sites,
     )

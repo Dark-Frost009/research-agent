@@ -44,6 +44,8 @@ and leaving no capacity for mandatory semantic verification.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+
 from pydantic import (
     BaseModel,
     ConfigDict,
@@ -151,6 +153,15 @@ class ClaimSupportVerdict(
         min_length=1,
     )
 
+    # Evidence handles (E1, E2, ...) of OTHER catalog excerpts that the
+    # verifier judged to state the same fact. LLM-controlled and advisory:
+    # Python drops any handle that is not a real catalog handle, is one of the
+    # claim's own handles, or repeats. It only feeds a site count and never
+    # affects whether the answer is accepted.
+    also_supported_by: list[str] = Field(
+        default_factory=list,
+    )
+
 
 class SynthesisVerificationResponse(
     _VerificationSchema
@@ -226,6 +237,7 @@ class SynthesisVerifier:
             VerificationClaim
         ],
         finalization_authorization: BudgetAuthorization,
+        evidence_catalog: Mapping[str, str] | None = None,
     ) -> SynthesisVerificationResponse:
         """Run one adversarial semantic-verification pass.
 
@@ -243,6 +255,12 @@ class SynthesisVerifier:
         allowed to execute.
 
         This method performs no new budget authorization itself.
+
+        ``evidence_catalog`` maps every controlled evidence handle to its
+        excerpt, so the verifier can name other excerpts that also support a
+        claim. In the returned response every ``also_supported_by`` list has
+        already been cleaned by Python (see ``_clean_corroboration``); without
+        a catalog they are all empty.
         """
 
         self._validate_finalization_authorization(
@@ -270,10 +288,15 @@ class SynthesisVerifier:
             for record in claim_records
         ]
 
+        catalog = self._validate_catalog(
+            evidence_catalog
+        )
+
         user_prompt = (
             build_synthesis_verification_prompt(
                 content=clean_content,
                 claims=claim_records,
+                evidence_catalog=catalog,
             )
         )
 
@@ -305,7 +328,101 @@ class SynthesisVerifier:
             expected_handles=expected_handles,
         )
 
-        return response
+        return self._clean_corroboration(
+            response=response,
+            claim_records=claim_records,
+            catalog_handles=set(catalog),
+        )
+
+    @staticmethod
+    def _validate_catalog(
+        evidence_catalog: Mapping[str, str] | None,
+    ) -> dict[str, str]:
+        """Validate the Python-built handle-to-excerpt catalog."""
+
+        if evidence_catalog is None:
+            return {}
+
+        if not isinstance(
+            evidence_catalog,
+            Mapping,
+        ):
+            raise TypeError(
+                "evidence_catalog must be a mapping."
+            )
+
+        catalog: dict[str, str] = {}
+
+        for handle, excerpt in evidence_catalog.items():
+            if not isinstance(handle, str) or not handle.strip():
+                raise ValueError(
+                    "evidence_catalog handles must be non-blank strings."
+                )
+
+            if not isinstance(excerpt, str) or not excerpt.strip():
+                raise ValueError(
+                    "evidence_catalog excerpts must be non-blank strings."
+                )
+
+            catalog[handle] = excerpt
+
+        return catalog
+
+    @staticmethod
+    def _clean_corroboration(
+        *,
+        response: SynthesisVerificationResponse,
+        claim_records: list[dict[str, object]],
+        catalog_handles: set[str],
+    ) -> SynthesisVerificationResponse:
+        """Keep only valid also_supported_by handles, in first-seen order.
+
+        Unlike the support and coverage checks, a bad corroboration handle
+        never rejects the answer: corroboration is advisory and only feeds a
+        site count. Dropping a handle can only lower that count, so mistakes
+        always fall toward the more cautious "Supported by 1 site" label.
+        """
+
+        own_handles = {
+            record["claim_handle"]: {
+                support["evidence_handle"]
+                for support in record["evidence_support"]  # type: ignore[union-attr]
+            }
+            for record in claim_records
+        }
+
+        cleaned_verdicts = []
+        changed = False
+
+        for verdict in response.claim_verdicts:
+            own = own_handles.get(verdict.claim_handle, set())
+            kept: list[str] = []
+
+            for handle in verdict.also_supported_by:
+                if (
+                    handle in catalog_handles
+                    and handle not in own
+                    and handle not in kept
+                ):
+                    kept.append(handle)
+
+            if kept == verdict.also_supported_by:
+                cleaned_verdicts.append(verdict)
+                continue
+
+            changed = True
+            cleaned_verdicts.append(
+                verdict.model_copy(
+                    update={"also_supported_by": kept}
+                )
+            )
+
+        if not changed:
+            return response
+
+        return response.model_copy(
+            update={"claim_verdicts": cleaned_verdicts}
+        )
 
     @staticmethod
     def _validate_finalization_authorization(
