@@ -17,11 +17,11 @@ deterministic checks and a separate AI verification pass before it is trusted.
 sample report; live research there needs a password from the author
 ([details](#public-deployment)).
 
-![Demo: the local app answering a real question with verified citations](docs/demo.gif)
+![Demo: the public site answering a real question with verified citations](docs/demo.gif)
 
-*A real run on the local app: the question, live progress, a verified answer,
-each claim with its source and the exact supporting excerpt, and the run's
-budget use (8 of 8 pages read, 12 AI calls).*
+*A real live run on the public site: the question, progress, a verified answer,
+each claim with its sources and the exact supporting passage, and the run's
+budget use (4 of 4 pages read, 9 of 12 AI calls).*
 
 ## What makes it different
 
