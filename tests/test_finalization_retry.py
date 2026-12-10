@@ -276,6 +276,15 @@ def test_summary_says_when_the_answer_was_drafted_twice():
     assert "drafted once more" not in _summary().outcome_message
 
 
+def test_partial_answers_also_mention_the_redraft():
+    # A verified answer from a run that still wanted more research has its own
+    # first sentence; the redraft note must not be dropped after it.
+    message = _summary(end_reason="round_limit",
+                       retry_reason="synthesis_format").outcome_message
+    assert message.startswith("A partial answer with verified citations")
+    assert "drafted once more" in message
+
+
 def test_older_summaries_without_the_field_still_load():
     assert _summary().retry_reason is None
 

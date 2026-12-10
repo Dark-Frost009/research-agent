@@ -162,3 +162,20 @@ never retried. Visitor-key runs keep one attempt. The deadline still applies.
 `PUBLIC_LIVE_*` variables are removed from the worker's environment. Keys, the
 hash and the password are never rendered. Questions and results stay in the
 browser session; nothing is written to the history database.
+
+## Deploying an update: reboot the app
+
+Streamlit Community Cloud picks up a push to `main` without restarting the
+server process, and that process keeps the `research_agent` modules it already
+imported. Each live run, however, starts a fresh worker subprocess that imports
+the **new** code. When an update changes a result model, the worker's result no
+longer matches the parent's old model (`extra="forbid"`), and every live run
+fails with "The run stopped because of an unexpected error on this server".
+This happened on 10 Dec 2026 when `RunSummary.retry_reason` was added.
+
+After every push to `main`:
+
+1. In Streamlit Community Cloud, open the app's **⋮** menu and choose
+   **Reboot**. This also resets the in-app usage counters (see Current limits).
+2. Open the site, unlock live research and run one short question to confirm it
+   finishes. This uses one of the shared live runs.

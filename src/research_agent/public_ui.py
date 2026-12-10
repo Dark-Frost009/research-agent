@@ -98,9 +98,14 @@ def _render_research(live) -> None:
                 status.update(label='Research incomplete', state='error')
                 st.session_state['live_partial'] = exc.partial
             except Exception:
+                # Gemini quota and overload errors arrive above as ResearchInterrupted
+                # with their own reason, so this branch is never a quota problem: it
+                # is an unexpected failure on this server (for example, a worker
+                # result the app could not read after an update without a reboot).
                 status.update(label='Research could not finish', state='error')
-                st.error('The run could not finish. The free-tier AI service may be busy or out '
-                         'of quota; try again in a few minutes. No new report was released.')
+                st.error('The run stopped because of an unexpected error on this server. '
+                         'No new report was released. Try again in a few minutes; if it '
+                         'keeps happening, please let the author know.')
             else:
                 st.session_state['live_result'] = result
                 status.update(label='Research finished', state='complete')

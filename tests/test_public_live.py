@@ -155,6 +155,11 @@ def test_run_failures_are_reported_without_secrets(live_env, monkeypatch, error)
     assert app.warning or app.error
     assert OPERATOR_GEMINI not in str(app)
     assert not downloads(app)
+    if type(error) is RuntimeError:  # the busy/limit errors subclass it
+        # An unexpected server failure must not be blamed on the AI quota.
+        message = app.error[0].value
+        assert 'unexpected error' in message
+        assert 'quota' not in message
 
 
 def _ready_config(monkeypatch, stored):

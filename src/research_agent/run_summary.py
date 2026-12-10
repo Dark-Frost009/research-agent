@@ -197,14 +197,15 @@ class RunSummary(BaseModel):
             self.outcome == "verified"
             and self.end_reason != "sufficient"
         ):
-            return (
+            message = (
                 "A partial answer with verified citations was produced. "
                 "Additional research was still needed when the run ended."
             )
 
-        message = _OUTCOMES[
-            self.outcome
-        ]
+        else:
+            message = _OUTCOMES[
+                self.outcome
+            ]
 
         if self.rejection_reason is not None:
             message += " " + _REJECTIONS[self.rejection_reason]

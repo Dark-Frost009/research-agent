@@ -175,7 +175,7 @@ when idle, so the first visit can take a minute.
 python -m pytest -q
 ```
 
-- **2,495 tests** pass on the current `main`. They need no network or API keys:
+- **2,496 tests** pass on the current `main`. They need no network or API keys:
   every provider is scripted or mocked.
 - **GitHub Actions** runs the same suite on every push and pull request
   ([.github/workflows/tests.yml](.github/workflows/tests.yml)).
