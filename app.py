@@ -30,7 +30,6 @@ if os.environ.get("RESEARCH_AGENT_LOCAL", "").strip().lower() not in {"1", "true
 
 
 from research_agent.backup_ui import render_backup_controls
-from research_agent.config import Settings
 from research_agent.depth import DEPTH_NAMES
 from research_agent.history import (
     OUTCOME_FILTERS,
@@ -336,33 +335,6 @@ def render_developer_tools(*, compact: bool = False) -> None:
             "Offline evaluation dashboard",
             key="evaluation_dashboard",
         )
-
-def render_public_demo_only_if_requested() -> None:
-    """Enter a safe public portfolio demo before local/live features load."""
-
-    try:
-        public_demo_only = Settings().public_demo_only
-    except Exception as exc:
-        st.error(friendly_error(exc))
-        st.stop()
-
-    if not public_demo_only:
-        return
-
-    # Public mode must stop before history, providers, or live-research
-    # controls are initialized.
-    preserve_widget_state()
-
-    st.info(
-        "Public portfolio demo · Live Gemini/Tavily research and saved "
-        "research history are disabled on this deployment."
-    )
-
-    from research_agent.demo import render_demo
-
-    render_demo(public_mode=True)
-    st.stop()
-
 
 def render_active_offline_view_if_requested() -> None:
     """Enter offline views before history/providers or normal widgets run."""
@@ -1055,7 +1027,6 @@ st.markdown(
 
 # Public demo-only mode must short-circuit before local history, providers,
 # developer tools, or normal research widgets are touched.
-render_public_demo_only_if_requested()
 
 # User-selected offline demo/evaluation must also short-circuit before local
 # history, provider configuration, or normal research widgets are touched.

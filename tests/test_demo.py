@@ -58,35 +58,6 @@ def test_demo_bypasses_configuration_providers_and_history(monkeypatch):
     assert "incomplete_research" not in app.session_state
 
 
-def test_public_demo_only_bypasses_live_research_and_shared_history(
-    monkeypatch,
-):
-    def forbidden(*args, **kwargs):
-        pytest.fail(
-            "Public demo-only mode must not access live research or history"
-        )
-
-    monkeypatch.setenv("PUBLIC_DEMO_ONLY", "true")
-    monkeypatch.setattr(service, "Settings", forbidden)
-    monkeypatch.setattr(service, "preview_depth", forbidden)
-    monkeypatch.setattr(service, "build_research_application", forbidden)
-    monkeypatch.setattr(service, "run_question", forbidden)
-    monkeypatch.setattr(history_module, "get_history_store", forbidden)
-
-    app = AppTest.from_file(APP, default_timeout=10).run()
-
-    assert not app.exception
-    assert any("Public portfolio demo" in item.value for item in app.info)
-    assert any("OFFLINE DEMO" in item.value for item in app.warning)
-    assert len(app.tabs) == 3
-    assert len(app.table) == 1
-    assert len(app.get("download_button")) == 2
-    assert not app.button
-    assert not app.toggle
-    assert "completed_research" not in app.session_state
-    assert "incomplete_research" not in app.session_state
-
-
 @pytest.mark.parametrize("incomplete", [False, True])
 def test_demo_roundtrip_preserves_unsaved_work_and_inputs(
     tmp_path,

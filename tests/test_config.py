@@ -62,8 +62,6 @@ def test_default_settings():
 
     assert settings.log_level == "INFO"
 
-    assert settings.public_demo_only is False
-
     assert settings.llm_provider is None
 
     assert settings.llm_model is None
@@ -215,11 +213,6 @@ def test_environment_variables_override_defaults(
     )
 
     monkeypatch.setenv(
-        "PUBLIC_DEMO_ONLY",
-        "true",
-    )
-
-    monkeypatch.setenv(
 
         "LLM_PROVIDER",
 
@@ -328,8 +321,6 @@ def test_environment_variables_override_defaults(
     assert settings.app_env == "production"
 
     assert settings.log_level == "DEBUG"
-
-    assert settings.public_demo_only is True
 
     assert settings.llm_provider == "groq"
 

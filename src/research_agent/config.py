@@ -62,7 +62,6 @@ class Settings(BaseSettings):
 
     app_env: str = "development"
     log_level: str = "INFO"
-    public_demo_only: bool = False
 
     # ------------------------------------------------------------------
     # LLM

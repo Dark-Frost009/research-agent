@@ -123,7 +123,7 @@ def test_app_py_without_explicit_local_opt_in_never_serves_the_local_app(monkeyp
     import research_agent.history as history
     monkeypatch.setattr(history, 'get_history_store', lambda: pytest.fail('History accessed'))
     monkeypatch.setattr(service, 'run_question', lambda *a, **k: pytest.fail('Research started'))
-    for name in ('PUBLIC_ENABLED', 'PUBLIC_AUTH_PREVIEW', 'PUBLIC_DEMO_ONLY'):
+    for name in ('PUBLIC_ENABLED', 'PUBLIC_AUTH_PREVIEW'):
         monkeypatch.delenv(name, raising=False)
     if local_flag is None:
         monkeypatch.delenv('RESEARCH_AGENT_LOCAL', raising=False)
@@ -254,7 +254,6 @@ def test_auth_preview_cannot_run_research(public_env, monkeypatch, entry, logged
     monkeypatch.delenv('RESEARCH_AGENT_LOCAL', raising=False)
     monkeypatch.setenv('PUBLIC_ENABLED', 'false')
     monkeypatch.setenv('PUBLIC_AUTH_PREVIEW', 'true')
-    monkeypatch.setenv('PUBLIC_DEMO_ONLY', 'true')
     monkeypatch.setattr(st, 'user', {**st.user, 'is_logged_in': logged_in})
     monkeypatch.setattr(public, 'run_visitor_question', lambda *a, **k: pytest.fail('Provider called'))
     monkeypatch.setattr(history, 'get_history_store', lambda: pytest.fail('History accessed'))

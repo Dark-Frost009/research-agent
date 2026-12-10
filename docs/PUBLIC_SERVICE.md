@@ -104,8 +104,8 @@ deployment must never set. Otherwise it runs `public_app.py` before any local
 history or developer tools load. On Cloud, `PUBLIC_AUTH_PREVIEW=true` shows the
 public sign-in interface; with no public flag set it shows only the fictional demo.
 Keep `PUBLIC_ENABLED=false`: signed-in users see a confirmation and logout,
-without API-key inputs, research execution or report access. `PUBLIC_DEMO_ONLY`
-can remain true for rollback: set `PUBLIC_AUTH_PREVIEW=false` to return to the demo.
+without API-key inputs, research execution or report access. Set
+`PUBLIC_AUTH_PREVIEW=false` to return to the demo.
 `requirements.txt` installs the public authentication extra on Cloud. Dependency
 versions still need a reviewed reproducible lock before the live-service launch.
 
