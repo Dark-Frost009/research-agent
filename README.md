@@ -13,6 +13,10 @@ deterministic checks and a separate AI verification pass before it is trusted.
 
 > An LLM should not be trusted merely because it produced a plausible answer.
 
+**Try it:** <https://research-agent-frosty.streamlit.app/> opens on a fictional
+sample report; live research there needs a password from the author
+([details](#public-deployment)).
+
 ![Demo: the local app answering a real question with verified citations](docs/demo.gif)
 
 *A real run on the local app: the question, live progress, a verified answer,
@@ -27,13 +31,14 @@ budget use (8 of 8 pages read, 12 AI calls).*
   - Every claim must appear in the answer.
   - A separate verification pass then checks that each quote actually supports
     its claim, and that no factual statement is left uncited.
-- **Fail closed.** If any check fails, the whole answer is discarded and the
-  report says so, with a fixed reason code such as `quote_mismatch`. A wrong
-  answer with confident citations is never released.
+- **Fail closed.** If a draft fails a deterministic check, it is drafted once
+  more and must pass every check again. If an answer still fails, it is
+  discarded whole and the report says so, with a fixed reason code such as
+  `quote_mismatch`. A wrong answer with confident citations is never released.
 - **Bounded by design.** Searches, page reads, AI calls and research rounds are
   limited per run, using a reserve-then-execute pattern. The final two AI calls
   (writing and verifying the answer) are reserved up front, so research can
-  never use them up.
+  never use them up. The one retry only runs on budget that is left over.
 - **Web content is untrusted.**
   - Page fetching blocks private and loopback addresses, NAT64 and IPv4-mapped
     tricks, and unsafe redirects, re-checking every redirect.
@@ -54,13 +59,14 @@ Question
   → Evidence extraction (quotes must exist in the page)
   → Critic ── not enough evidence, budget left ──► follow-up research
   → Synthesis (claims + evidence handles + supporting quotes)
-  → Deterministic grounding checks
+  → Deterministic grounding checks ── draft failed (once, budget left) ──► Synthesis again
   → Semantic verification (separate AI pass)
   → Report with trusted citations
 ```
 
 The workflow is a LangGraph state graph with small, single-purpose nodes,
-conditional routing after the Critic, and deterministic reducers. Every external
+conditional routing after the Critic and after finalization, and deterministic
+reducers. Every external
 call goes through a reserve step that decides exactly what is allowed.
 
 **Details:** [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
@@ -83,7 +89,7 @@ Every answer in the pilot was read by hand. Some highlights:
   verified CUBIC answers. An AI contradiction check did not catch it (0 of 4
   runs against a target of 3), so it was not shipped.
 - **Replays on frozen evidence.** A replay tool re-runs only the final step on
-  saved evidence (2 AI calls, no searches). Replaying the October runs gave 23 of
+  saved evidence (2 AI calls, or 4 with a retry, and no searches). Replaying the October runs gave 23 of
   24 verified and brought back the CUBIC error in 4 of 4, so fixes can be tested
   against it even though live search no longer returns that blog page.
 - **Two corroboration attempts, both not shipped.** Labelling how many sites
@@ -153,7 +159,8 @@ research-agent "What is retrieval-augmented generation and what problem does it 
 
 The hosted app is at <https://research-agent-frosty.streamlit.app/>. It opens on a
 clearly labeled fictional demo (sample report, evidence and run summary), with
-no live AI or search calls.
+no live AI or search calls. The hosted app sleeps when idle, so the first visit
+can take a minute.
 
 A **Try it live** box above the sample report runs **live research with a
 password** from the author.
@@ -162,12 +169,11 @@ per run, 5 runs per hour and 20 per day shared by everyone, one at a time, and a
 site-wide lock after repeated wrong passwords. Only a salted scrypt hash of the
 password is stored. Details: [docs/PUBLIC_SERVICE.md](docs/PUBLIC_SERVICE.md#password-gated-live-research).
 
-A separate bring-your-own-keys entry point with Google sign-in
-(`public_app.py`) is built and tested. Live public research stays
-**deliberately disabled** until the launch checklist in
+A third mode, where any visitor signs in with Google and uses **their own**
+API keys, is built and tested in the same entry point (`public_app.py`). It
+stays **deliberately switched off** until the launch checklist in
 [docs/PUBLIC_SERVICE.md](docs/PUBLIC_SERVICE.md) is done: durable quota
-storage, edge rate limits and a reproducible deployment. The hosted app sleeps
-when idle, so the first visit can take a minute.
+storage, edge rate limits and a reproducible deployment.
 
 ## Testing
 
@@ -175,7 +181,8 @@ when idle, so the first visit can take a minute.
 python -m pytest -q
 ```
 
-- **2,496 tests** pass on the current `main`. They need no network or API keys:
+- **Nearly 2,500 tests** pass on the current `main` (the badge above shows the
+  latest run). They need no network or API keys:
   every provider is scripted or mocked.
 - **GitHub Actions** runs the same suite on every push and pull request
   ([.github/workflows/tests.yml](.github/workflows/tests.yml)).
