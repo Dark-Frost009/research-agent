@@ -199,3 +199,18 @@ criteria were written before each measurement.
 task. The cheap AI route under-reports, and word overlap cannot be loosened
 without inventing agreement. A real attempt would need a dedicated model call,
 measured with replays against this baseline.
+
+### One retry after a failed draft (merged)
+
+All recorded rejections up to the baseline had failed a deterministic quote or
+format check, and one did not recur on identical evidence. So a draft that
+fails such a check is now drafted once more (see
+[ARCHITECTURE.md](ARCHITECTURE.md#one-retry-after-a-failed-draft)). On 36
+replays, 3 first drafts failed a deterministic check and all 3 were verified
+after the retry: 33 of 36 verified, against 30 without it, at 2.17 AI calls
+per replay on average.
+
+One pre-set criterion (at least 34 of 36 verified) was missed by one, because
+of three semantic-verifier rejections on a path the retry never touches. The
+change was merged anyway, and that judgement is recorded with its reasons in
+[EXPERIMENT_RETRY.md](EXPERIMENT_RETRY.md).

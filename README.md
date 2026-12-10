@@ -91,6 +91,11 @@ Every answer in the pilot was read by hand. Some highlights:
   corroboration in 1 of 17 claims, and plain word matching gave 2+ sites to only
   23% of claims (target 40%). Loosening the matching made the known wrong CUBIC
   claim look corroborated.
+- **One retry after a failed draft.** A draft that fails a deterministic quote
+  or format check is now drafted once more and must pass every check again.
+  On 36 replays it rescued 3 of 3 such drafts (33 verified instead of 30). One
+  pre-set criterion was missed for an unrelated reason; the decision to merge
+  anyway is written up in [docs/EXPERIMENT_RETRY.md](docs/EXPERIMENT_RETRY.md).
 - **Free-tier reliability.** Gemini's free tier often returned 503 (overloaded).
   The local app and the password-protected live mode now retry temporary errors
   (408/500/502/503/504) with backoff, but never retry quota errors.
@@ -170,7 +175,7 @@ when idle, so the first visit can take a minute.
 python -m pytest -q
 ```
 
-- **2,472 tests** pass on the current `main`. They need no network or API keys:
+- **2,495 tests** pass on the current `main`. They need no network or API keys:
   every provider is scripted or mocked.
 - **GitHub Actions** runs the same suite on every push and pull request
   ([.github/workflows/tests.yml](.github/workflows/tests.yml)).
@@ -190,8 +195,9 @@ python -m pytest -q
 
 - **Sources are not fact-checked.** Verification checks that each claim is
   supported by its quote, not that the source itself is correct.
-- **All or nothing.** One inexact quote discards the whole answer. This is
-  deliberate (fail closed), but it costs some answers.
+- **All or nothing.** An answer that still fails a check after its one retry
+  is discarded whole. This is deliberate (fail closed), but it costs some
+  answers.
 - **No crash recovery.** There is no persistent checkpointer, so a crashed run
   cannot resume.
 - **One provider each.** Gemini is the only LLM provider and Tavily the only

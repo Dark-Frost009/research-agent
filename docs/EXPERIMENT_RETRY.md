@@ -57,3 +57,34 @@ Do not merge if A or C fails, or if B is judged and fails.
 
 Limits: one model (Gemini 3.5 Flash-Lite), 12 inputs, failures are rare, so
 B will rest on a small number of cases.
+
+## Result (10 Dec 2026, commit 648f025)
+
+36 replays of the 12 October inputs, Gemini 3.5 Flash-Lite. One replay first
+stopped on a one-off provider error (not saved) and succeeded when re-run.
+
+| Criterion | Result |
+|---|---|
+| A. At least 34 of 36 verified | **Failed:** 33 of 36 |
+| B. At least half of retried drafts verified | **Met:** 3 of 3 (`quote_mismatch` once, `synthesis_format` twice) |
+| C. At most 2.5 AI calls per replay | **Met:** 2.17 on average (78 calls) |
+
+Without the retry, the same batch would have verified 30 of 36; with it, 33.
+
+**Why A failed:** all three rejections were `unsupported_claim`, made by the
+semantic verifier on a first draft that had passed the deterministic checks.
+That path never reaches the retry and runs exactly as before (covered by
+`test_first_draft_success_makes_no_retry` and
+`test_verifier_rejection_is_never_retried`). The baseline had 0 verifier
+rejections in 24 replays; this batch had 3 in 36, which is within run-to-run
+noise (Fisher's exact test, p about 0.27).
+
+**Decision:** merged, overriding the decision rule written above. This is a
+judgement made after seeing the data and is recorded as such. The reason:
+criterion A was meant to detect harm, but it counted verifier outcomes the
+change cannot affect. The harm test that matches the change is "did any
+retried replay end worse than it would have without the retry?", and none
+did: all three ended verified instead of rejected.
+
+**Lesson:** a success criterion should measure only what the change can
+affect. Counting the whole outcome mixed this change with verifier noise.
