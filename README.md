@@ -1,5 +1,7 @@
 # Research Agent
 
+[![tests](https://github.com/Dark-Frost009/research-agent/actions/workflows/tests.yml/badge.svg)](https://github.com/Dark-Frost009/research-agent/actions/workflows/tests.yml)
+
 A research agent that answers questions from the live web **with citations you
 can trace and check**, built with Python, LangGraph, Gemini, Tavily and
 Streamlit.
